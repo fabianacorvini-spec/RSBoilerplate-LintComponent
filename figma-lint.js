@@ -1,70 +1,39 @@
 // ============================================================================
-// Component lint v2.9 — base property lint + FOREIGN-BINDING ADOPTION LINT
-// Run via the Figma Console MCP Desktop Bridge plugin: ask Claude to fetch this
-// raw file and run it. Pass timeout: 30000 on the execute call. The default is
-// 5000ms and a full-file run (21k+ nodes) cannot finish in it; the call fails
-// with a WebSocket EXECUTE_CODE timeout and looks like a broken bridge.
+// Component lint v2.7 — base property lint + FOREIGN-BINDING ADOPTION LINT
+// Run via the MCP Bridge plugin — ask Claude to fetch this raw file and run it.
 // Report mode is read-only; fix mode rebinds only value-identical foreign
 // bindings.
 //
-// File: [Client Name] / [Platform] UI + DS (2026)   key Vk0disHgUAm5Z7iNQiA4V6
-//   Renamed 2026-09-29: the leading `NEW ` was dropped. Headers through v2.8
-//   carried the old name. The key is unchanged.
+// File: NEW [Client Name] / [Platform] UI + DS (2026)   key Vk0disHgUAm5Z7iNQiA4V6
 //   ⚠️ v2.2 and earlier named key Pb8ZHU7RUJcLmobwZ6wfKm in this header. That
 //   key is DEAD, as is TcBQLQQCBO3RzDduDnYfUN. Verify figma.fileKey before use.
 //
 // ---------------------------------------------------------------------------
-// v2.9 changes vs v2.8 (2026-09-29) — one guard added, one file change
-//   (A) RADIUS CHECK now skips device chrome, matching the spacing check.
-//       `DEVICE_RE` already excluded Status Bar / Home Indicator / Cursor /
-//       Device UI from the spacing check; the radius check had no such guard,
-//       so the same accepted-exception class was reported by one check and
-//       skipped by the other. The full-file run on 2026-09-29 returned 5
-//       hardRadius keys, 48 unbound corners across 12 nodes, EVERY ONE of
-//       them device chrome: Status Bar `Border` at 4.3 and 3.25, Status Bar
-//       `Capacity` at 2.5 and 1.5, Home Indicator `Bar` at 100. The four
-//       Status Bar values are iOS battery-glyph geometry (4.3 is stored as
-//       4.300000190734863, so it arrived with an imported asset). They are
-//       not expressible on the fixed 8-step radius scale, and minting
-//       off-scale radius primitives for them is forbidden by the naming
-//       rules. Nothing outside device chrome was reported.
-//       TRADEOFF: a genuinely wrong radius inside a future device-chrome
-//       component will now go unreported. Same tradeoff the spacing check
-//       already accepts. Device chrome does not ship.
-//       NOTE: there is still no verdict line for radius, so hardRadius is
-//       only visible if the caller reads base.hardRadius directly.
-//   (B) Home Indicator `Bar` radii BOUND to radius/full in the Figma file
-//       (4 variants x 4 corners). 100px on a 4-6px bar and radius/full's
-//       200px both render as a pill, so the change is value-identical on
-//       screen. That one was expressible, so it was fixed rather than
-//       excepted. Only the Status Bar glyph values rely on the new guard.
+// v2.7 changes vs v2.6 (2026-10-30) — allowlist drift, no new checks
+//   Four things in the file moved under the lint. Each one turned a documented
+//   exception into a false finding (or, for collections, a hard abort).
+//   (a) COLLECTION NAMES. Collections are now "Primitives", "Semantic",
+//       "Component" (no "N. " prefix). The prefix was dropped because it broke
+//       the dev-side agents; the new names are FINAL. Lookup is now
+//       /^(?:\d\.\s*)?Name$/ so old copies of the file still resolve.
+//       v2.6 returned CONFIG ERROR on the current file.
+//   (b) SPACING_EXCEPTIONS: the loader master was renamed Three-Dots ->
+//       ".🔒master / Spinner / Dots". Same 3 variants, same 6px gap. Key is now
+//       /Three-Dots|Spinner \/ Dots/.
+//   (c) PARITY_EXCEPTIONS: Pagination / Item prop "Show Label" -> "Label";
+//       "List Item" -> "List / Item". Regexes now accept both spellings.
+//   (d) SANCTIONED_VAR_KEYS += ad1ad5639b2a3cec8fd6b481a6f259cf0df1035b
+//       (Colors/tertiary/green, #B8FFAA). Remote var bound on the status dot
+//       of the "Component status" legend inside the remote doc-chrome Header.
+//       Arrived with a library update after the 2026-07-05 baseline; 28
+//       in-instance hits, all inside the already-sanctioned Header component.
+//   NEW GUARD — STALE-ALLOWLIST DETECTOR. Every SPACING_/PARITY_ exception now
+//       counts its own hits. An entry that matches nothing is reported under
+//       `staleExceptions` and downgrades the verdict. A rename used to show up
+//       as a confusing false finding (or, worse, as a silently dead exception);
+//       now it shows up as "this allowlist entry matched 0 nodes".
 //
-// v2.8 changes vs v2.7 (2026-09-07) — one allowlist entry, no logic changes
-//   (A) SANCTIONED_VAR_KEYS += ad1ad5639b2a3cec8fd6b481a6f259cf0df1035b
-//       (`Colors/tertiary/green`). Closed the only finding in the first full
-//       9-page gate run: 28 flagged bindings, every one the same remote
-//       variable on a frame named `Figma` five levels inside the `Header`
-//       doc-chrome instance. PROVISIONAL — see the entry for why.
-//   (B) DOCUMENTED-EXCEPTIONS header block trimmed. This was made in a
-//       working copy on 2026-09-07 and never reached the public repo, so
-//       public v2.7 and this file disagreed on paper. Folded in here so one
-//       version is canonical. NOTE: that block is a TRIAGE COMMENT, not
-//       logic — there is no code-level colour allowlist. Base check 1 is
-//       `if (semIds.has(b.id) || compIds.has(b.id)) continue;` and every
-//       off-tier binding is reported. Trimming it changes what a human
-//       waves through, nothing the script does.
-//
-// v2.7 changes vs v2.6 (2026-09-07) — one bug fix, no new checks
-//   (B) DOCUMENTED-EXCEPTIONS LIST TRIMMED to color/overlay/* + color/shadow/*
-//       and the flag illustrations. primary/200, /300, /400 and neutral/900
-//       are REVOKED — verified absent from all masters 2026-09-07.
-//   (A) COMPOSE_COLOR resolution in resolveVal() + valKey() hardening. Figma's
-//       composed-color variables (alias + alpha) were unresolvable, hashed to
-//       NaN, and collided in localIndex — the table fix mode reads to decide
-//       "value-identical". FIX MODE WAS UNSAFE for any file using them.
-//       Report mode was unaffected, so prior clean runs remain valid.
-//       Live case: color/overlay/10|50|80 -> color/neutral/900 @ 10/50/80%.
-//
+// ---------------------------------------------------------------------------
 // v2.6 changes vs v2.5 (2026-08-14) — one new check section, no bug fixes
 //   (C) PROPERTY BINDING PARITY + DEFAULTS TRAP. See section C for the full
 //       rationale. Motivated by three live defects the file carried through a
@@ -155,24 +124,11 @@
 //   Fix mode does NOT touch spacing.
 //
 // DOCUMENTED EXCEPTIONS — COLOR/RADIUS (do not "fix"):
-//   v2.7 TRIMMED THE LIST. An unfiltered scan of every ❖ Components master
-//   (6,851 nodes, 2026-09-07) found exactly ONE primitive colour binding in
-//   the whole file: color/overlay/50 on Scrim. Every other entry below had
-//   already been cleared and was sitting here as a hole — a stale allowlist
-//   silently ACCEPTS a binding a designer reintroduces. Re-verify before
-//   adding anything back.
-//   - color/overlay/* + color/shadow/* primitives (no semantic equivalent —
-//     shadcn has no overlay variable; settled 2026-09-07, do not reopen
-//     without a mode-dependent scrim requirement). Live: overlay/50 on Scrim.
+//   - primary/300, primary/400 mid-ramp tints (Stepper, Dialog placeholder,
+//     Avatar, Button__circle focus ring); primary/200 on Pagination Item
+//   - neutral/900 on Tooltip surface + Avatar (always-dark chip pattern)
 //   - Flags + Select flag illustration (literal colors)
-//   REVOKED — these are now REAL findings if they reappear:
-//   - primary/200 (was Pagination Item) — cleared
-//   - primary/300 (was Avatar) — cleared by the 2026-07-30 de-primitivisation;
-//     primary/300 now has exactly one consumer, the primary-muted-active
-//     token (Light), added 2026-09-07
-//   - primary/400 (was Stepper, Dialog placeholder, Button__circle focus
-//     ring) — cleared
-//   - neutral/900 (was Tooltip surface + Avatar, "always-dark chip") — cleared
+//   - color/overlay/* + color/shadow/* primitives (no semantic equivalent)
 //   - 📱 Device UI masters (Status Bar, Home Indicator, Cursor). Two PERMANENT
 //     exceptions, both decided 2026-08-14 — these will never be "fixed":
 //       (i)  Status Bar's sub-pixel battery artwork radii 4.3 / 3.25 / 2.5 / 1.5
@@ -189,7 +145,7 @@
 //     A primitive colour binding on device chrome is now a real finding.
 //
 // DOCUMENTED EXCEPTIONS — SPACING (keyed to component + property + value):
-//   - Three-Dots · itemSpacing · 6   (dot gap, visual tuning — not rhythm)
+//   - Spinner / Dots (was Three-Dots) · itemSpacing · 6   (dot gap, visual tuning — not rhythm)
 //   That is the whole list. See (b) above.
 // ============================================================================
 
@@ -204,11 +160,14 @@ const CONFIG = {
 // --- Device chrome + spacing exceptions -------------------------------------
 const DEVICE_RE = /status bar|home indicator|cursor|device ui/i;
 
+// v2.7 — each entry counts its hits so a rename can't silently kill it.
 const SPACING_EXCEPTIONS = [
-  { comp: /Three-Dots/, prop: /^itemSpacing$/, val: 6, note: 'dot gap (visual tuning)' },
+  { comp: /Three-Dots|Spinner \/ Dots/, prop: /^itemSpacing$/, val: 6, note: 'dot gap (visual tuning)', hits: 0 },
 ];
 function isSpacingException(compName, prop, val) {
-  return SPACING_EXCEPTIONS.some(e => e.comp.test(compName) && e.prop.test(prop) && e.val === val);
+  const e = SPACING_EXCEPTIONS.find(e => e.comp.test(compName) && e.prop.test(prop) && e.val === val);
+  if (e) e.hits++;
+  return !!e;
 }
 
 // --- Allowlists (baseline captured 2026-07-05, post-cleanup) ----------------
@@ -232,24 +191,9 @@ const SANCTIONED_VAR_KEYS = new Set([
   // instance ROOT is not "inside an instance". Fix (d) also covers this, but the
   // key is listed so a root-level binding is sanctioned on its own merits.
   '9e953ab4f73edfb659c6b5f74adc04b76ae46bfe',
-  // added v2.8 (2026-09-07) — `Colors/tertiary/green`, a foreign-library
-  // colour on a 94x23 frame named `Figma` (an ELLIPSE + a TEXT `Headline`)
-  // nested five levels inside the remote `Header` doc-chrome component,
-  // whose own key 03b9ebb2757… is already sanctioned below. 28 occurrences,
-  // one per section-header banner on ❖ Components. Not designer drift: no
-  // instance overrides the node (`isLocalOverride: false`), and the main
-  // component does not carry the binding either, so all three existing
-  // sanction paths miss it — the component is allowlisted, the variable was
-  // not, and the binding sits on a descendant rather than the instance root.
-  //
-  // ⚠️ PROVISIONAL. This suppresses a report; it does not fix the file. A
-  // foreign brand mark still renders in the doc chrome of a template headed
-  // for client projects and possibly public release. Every duplicate carries
-  // 28 Figma-green badges. The real fix is replacing `Header` with a LOCAL
-  // component — which also removes the recurring source that produced the
-  // 2026-07-30 root-inheritance false positive on this same component.
-  // Deferred until after the pilots on Fabi's call, 2026-09-07. Delete this
-  // entry when Header is localised.
+  // added v2.7 — remote var Colors/tertiary/green (#B8FFAA), status dot of the
+  // "Component status" legend inside the sanctioned remote Header. Library
+  // update after the 2026-07-05 baseline. Always in-instance.
   'ad1ad5639b2a3cec8fd6b481a6f259cf0df1035b',
 ]);
 const SANCTIONED_STYLE_KEYS = new Set([
@@ -285,11 +229,12 @@ const SANCTIONED_COMPONENT_KEYS = new Set([
 // --- Shared lookups ----------------------------------------------------------
 const allVars = await figma.variables.getLocalVariablesAsync();
 const collections = await figma.variables.getLocalVariableCollectionsAsync();
-const semColl  = collections.find(c => c.name === '2. Semantic');
-const primColl = collections.find(c => c.name === '1. Primitives');
-const compColl = collections.find(c => c.name === '3. Component');   // v2.5 (c)
+// v2.7 (a) — names are FINAL unnumbered; the optional prefix keeps old copies working.
+const semColl  = collections.find(c => /^(?:\d\.\s*)?Semantic$/.test(c.name));
+const primColl = collections.find(c => /^(?:\d\.\s*)?Primitives$/.test(c.name));
+const compColl = collections.find(c => /^(?:\d\.\s*)?Component$/.test(c.name));   // v2.5 (c)
 if (!semColl || !primColl) {
-  return { verdict: '⚠️ CONFIG ERROR — expected "1. Primitives" and "2. Semantic" not found. Found: ' + collections.map(c => c.name).join(', ') };
+  return { verdict: '⚠️ CONFIG ERROR — expected "Primitives" and "Semantic" not found. Found: ' + collections.map(c => c.name).join(', ') };
 }
 const lightId    = (semColl.modes.find(m => m.name === 'Light') || semColl.modes[0]).modeId;
 const primModeId = primColl.modes[0].modeId;
@@ -328,60 +273,20 @@ function aliasEntries(bv) {
 // NOTE: this resolver matches the mode BY NAME at every alias hop. Taking
 // Object.keys(valuesByMode)[0] instead — as an earlier ad-hoc check did —
 // silently reports EVERY mode-flipping token as mode-invariant.
-// v2.7 — COMPOSE_COLOR. Figma's composed-color feature stores an alias-plus-
-// alpha as { type:'VARIABLE_EXPRESSION', expressionFunction:'COMPOSE_COLOR',
-// expressionArguments:[ alias, alphaPercent ] }. v2.6 fell through to `return
-// val` here, so valKey() read .r/.g/.b off the expression object and every
-// composed token hashed to 'COLOR|NaN,NaN,NaN,1000'. They collided into one
-// localIndex bucket, which is what fix mode uses to judge "value-identical" —
-// so fix mode could rebind a node to the WRONG composed token and call it a
-// safe match. Live case: color/overlay/10|50|80.
-// alphaMul carries accumulated alpha down the alias chain, so a composed token
-// aliasing another composed token multiplies correctly.
 async function resolveVal(v, modeName) {
   let cur = v;
-  let alphaMul = 1;
   for (let g = 0; g < 10; g++) {
     const c = await figma.variables.getVariableCollectionByIdAsync(cur.variableCollectionId);
     const m = (c && (c.modes.find(x => x.name === modeName) || c.modes[0]));
     const val = cur.valuesByMode[m ? m.modeId : Object.keys(cur.valuesByMode)[0]];
     if (val && val.type === 'VARIABLE_ALIAS') { const t = await getVarCached(val.id); if (!t) return null; cur = t; continue; }
-    if (val && val.type === 'VARIABLE_EXPRESSION' && val.expressionFunction === 'COMPOSE_COLOR') {
-      const args = val.expressionArguments || [];
-      const base = args[0];
-      const pct  = args[1];
-      // alpha arg is a percentage (10 = 10%). Guard against a future variable-
-      // valued alpha: if it isn't a plain number, we cannot resolve it, and
-      // returning null is correct — an unresolvable value must never match.
-      if (typeof pct !== 'number') return null;
-      alphaMul = alphaMul * (pct / 100);
-      if (base && base.type === 'VARIABLE_ALIAS') {
-        const t = await getVarCached(base.id); if (!t) return null; cur = t; continue;
-      }
-      if (base && 'r' in base) {
-        return { r: base.r, g: base.g, b: base.b, a: (base.a === undefined ? 1 : base.a) * alphaMul };
-      }
-      return null;
-    }
-    if (val && typeof val === 'object' && 'r' in val && alphaMul !== 1) {
-      return { r: val.r, g: val.g, b: val.b, a: (val.a === undefined ? 1 : val.a) * alphaMul };
-    }
-    // Unknown expression function — do not guess. null never matches, so fix
-    // mode reports rather than rebinds. Add the function here when it appears.
-    if (val && val.type === 'VARIABLE_EXPRESSION') return null;
     return val;
   }
   return null;
 }
 function valKey(val, type) {
   if (val === null || val === undefined) return null;
-  // v2.7 — alpha was already in the key, but was always 1 for composed tokens
-  // because resolveVal never produced one. It is load-bearing now: overlay/10
-  // and overlay/80 share r,g,b and differ ONLY in alpha.
-  if (type === 'COLOR') {
-    if (typeof val !== 'object' || !('r' in val)) return null;   // never key off a non-color
-    return [val.r, val.g, val.b, val.a === undefined ? 1 : val.a].map(x => Math.round(x * 1000)).join(',');
-  }
+  if (type === 'COLOR') return [val.r, val.g, val.b, val.a === undefined ? 1 : val.a].map(x => Math.round(x * 1000)).join(',');
   return String(val);
 }
 
@@ -427,7 +332,7 @@ for (const m of comps.findAll(n => (n.type === 'COMPONENT_SET' || n.type === 'CO
     }
     // v2.5 (e) — COMPONENT_SET roots are the purple-dashed variant container.
     // They never ship; the spacing check has always skipped them.
-    if ('topLeftRadius' in n && n.type !== 'INSTANCE' && n.type !== 'COMPONENT_SET' && !DEVICE_RE.test(m.name)) {
+    if ('topLeftRadius' in n && n.type !== 'INSTANCE' && n.type !== 'COMPONENT_SET') {
       for (const c of ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius']) {
         if (typeof n[c] === 'number' && n[c] > 0 && !bv[c]) {
           const k = m.name + ' (' + n[c] + 'px)';
@@ -491,16 +396,19 @@ base.hardSpacingTotal = Object.values(base.hardSpacing).reduce((a, b) => a + b, 
 // property, not a parity break, and it is loud enough to spot by hand.
 const PARITY_EXCEPTIONS = [
   // Legitimate: a numbered pagination item has a digit, not a label. The prop
-  // only applies to the previous / next items.
-  { set: /Pagination \/ Item/, prop: /^Show Label$/ },
+  // only applies to the previous / next items. (v2.7: prop renamed Show Label -> Label.)
+  { set: /Pagination \/ Item/, prop: /^(?:Show )?Label$/, hits: 0 },
   // Legitimate: a disabled chip is not removable, so the close affordance is
   // deleted rather than hidden on the six disabled variants.
-  { set: /^Chip$/,            prop: /^Close Icon$/ },
-  // Legitimate: a bullet list item has no number to set.
-  { set: /List Item/,         prop: /^Number$/ },
+  { set: /^Chip$/,            prop: /^Close Icon$/, hits: 0 },
+  // Legitimate: a bullet list item has no number to set. (v2.7: set renamed
+  // "List Item" -> "List / Item".)
+  { set: /List(?: \/)? Item/, prop: /^Number$/, hits: 0 },
 ];
 function isParityException(setName, propName) {
-  return PARITY_EXCEPTIONS.some(e => e.set.test(setName) && e.prop.test(propName));
+  const e = PARITY_EXCEPTIONS.find(e => e.set.test(setName) && e.prop.test(propName));
+  if (e) e.hits++;
+  return !!e;
 }
 
 const props = { bindingGaps: {}, defaultsTraps: [], parityExceptionsAccepted: 0, setsChecked: 0 };
@@ -643,13 +551,19 @@ for (const page of pages) {
 }
 }
 
+// v2.7 — stale-allowlist detector. Only meaningful when the base pass ran.
+const staleExceptions = [];
+if (CONFIG.RUN_BASE) {
+  for (const e of SPACING_EXCEPTIONS) if (e.hits === 0) staleExceptions.push('SPACING ' + e.comp + ' ' + e.prop + ' ' + e.val + 'px matched 0 nodes');
+  for (const e of PARITY_EXCEPTIONS)  if (e.hits === 0) staleExceptions.push('PARITY ' + e.set + ' / ' + e.prop + ' matched 0 sets');
+}
 const clean = Object.keys(adoption.flaggedVars).length === 0 &&
               Object.keys(adoption.danglingVars).length === 0 &&
               Object.keys(adoption.flaggedStyles).length === 0 &&
               Object.keys(adoption.flaggedRemoteInstances).length === 0;
 const spacingClean = Object.keys(base.hardSpacing).length === 0;
 return {
-  version: 'v2.9',
+  version: 'v2.7',
   verdict: !CONFIG.RUN_ADOPTION ? 'ℹ️ adoption pass skipped'
          : (clean ? '✅ ADOPTION CLEAN — no unsanctioned foreign material' : '⚠️ FOREIGN MATERIAL FLAGGED'),
   spacingVerdict: !CONFIG.RUN_BASE ? 'ℹ️ base pass skipped'
@@ -659,6 +573,10 @@ return {
          : (propsClean ? '✅ PROPERTIES SOUND — every property bound in every variant, no defaults traps'
                        : '⚠️ PROPERTY DEFECTS — ' + Object.keys(props.bindingGaps).length + ' set(s) with dead props, '
                          + props.defaultsTraps.length + ' defaults trap(s)'),
+  allowlistVerdict: !CONFIG.RUN_BASE ? 'ℹ️ base pass skipped'
+         : (staleExceptions.length === 0 ? '✅ ALLOWLISTS LIVE — every exception matched at least once'
+                                         : '⚠️ STALE ALLOWLIST — ' + staleExceptions.length + ' exception(s) matched nothing (rename?)'),
+  staleExceptions,
   nodesScanned,
   base,
   props,
