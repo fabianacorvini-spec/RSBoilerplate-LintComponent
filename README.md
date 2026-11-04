@@ -2,7 +2,7 @@
 
 `figma-lint.js` is the adoption and component lint we use to keep the Rootstrap UI + DS boilerplate (on Figma Community) free of foreign bindings and dead component properties.
 
-Current version: **v2.8** (2026-11-04)
+Current version: **v2.9** (2026-11-04)
 
 Raw URL (this is the one to use):
 
@@ -64,11 +64,12 @@ An allowlist entry suppresses a report. It doesn't fix a file.
 
 ## Known limits
 
-- The base lint only walks component masters. Doc and scaffolding pages are never checked for primitive-tier bindings.
+- The base lint only walks component masters. Doc and scaffolding pages are never checked for primitive-tier bindings. That's deliberate in our file: doc chrome, swatches and doc mocks may use primitives.
 - Raw paints inside instances aren't reachable, so "raw paints: 0" means zero reachable, not zero in the file.
 
 ## Version notes
 
+- **v2.9** (2026-11-04): one allowlist entry for our cover chrome, no logic changes.
 - **v2.8** (2026-11-04): fixed composed colors (alias plus opacity). The script resolved them all to one broken value, so fix mode could rebind any foreign composed color, at any opacity, to the same local token. **Fix mode is unsafe before v2.8 in any file with composed colors.** Report mode was unaffected, so earlier reports stay valid.
 - **v2.7** (2026-10-30): collection names lost their numeric prefix (`Primitives`, `Semantic`, `Component`), and old prefixed names still resolve. Allowlist entries updated for renamed components. Added the stale-allowlist detector.
 - **v2.6** (2026-08-14): added check C.

@@ -1,5 +1,5 @@
 // ============================================================================
-// Component lint v2.8 — base property lint + FOREIGN-BINDING ADOPTION LINT
+// Component lint v2.9 — base property lint + FOREIGN-BINDING ADOPTION LINT
 // Run via the MCP Bridge plugin — ask Claude to fetch this raw file and run it.
 // Report mode is read-only; fix mode rebinds only value-identical foreign
 // bindings.
@@ -7,6 +7,17 @@
 // File: [Client Name] / [Platform] UI + DS (2026)   key Vk0disHgUAm5Z7iNQiA4V6
 //   ⚠️ v2.2 and earlier named key Pb8ZHU7RUJcLmobwZ6wfKm in this header. That
 //   key is DEAD, as is TcBQLQQCBO3RzDduDnYfUN. Verify figma.fileKey before use.
+//
+// ---------------------------------------------------------------------------
+// v2.9 changes vs v2.8 (2026-11-04) — one allowlist entry, no logic changes
+//   SANCTIONED_VAR_KEYS += 94014879f8b4f486b1dec6e65f84325886ff8d0e
+//   (Surface/color/primary). Inherited, not overridden, by the root fill of
+//   the remote `Figma Cover` doc-chrome instance from RS_Design Helpers. It
+//   surfaced when the cover instance was re-inserted from the current library
+//   master. Only honoured on sanctioned instances, like every entry here.
+//   Decided the same day (Fabi): doc pages are NOT held to semantic-only.
+//   Primitive bindings on doc chrome, swatches and doc mocks are accepted, so
+//   no per-page primitive check is added.
 //
 // ---------------------------------------------------------------------------
 // v2.8 changes vs v2.7 (2026-11-04) — one resolver fix, fix mode was UNSAFE
@@ -210,6 +221,7 @@ const SANCTIONED_VAR_KEYS = new Set([
   // "Component status" legend inside the sanctioned remote Header. Library
   // update after the 2026-07-05 baseline. Always in-instance.
   'ad1ad5639b2a3cec8fd6b481a6f259cf0df1035b',
+  '94014879f8b4f486b1dec6e65f84325886ff8d0e',   // v2.9 — Surface/color/primary, Figma Cover root
 ]);
 const SANCTIONED_STYLE_KEYS = new Set([
   '82af684391a0320c9bde008fda40f5a509190300','3dafa63fa46fa9bf1f2fa2d4f4346419b7e0e259',
@@ -587,7 +599,7 @@ const clean = Object.keys(adoption.flaggedVars).length === 0 &&
               Object.keys(adoption.flaggedRemoteInstances).length === 0;
 const spacingClean = Object.keys(base.hardSpacing).length === 0;
 return {
-  version: 'v2.8',
+  version: 'v2.9',
   verdict: !CONFIG.RUN_ADOPTION ? 'ℹ️ adoption pass skipped'
          : (clean ? '✅ ADOPTION CLEAN — no unsanctioned foreign material' : '⚠️ FOREIGN MATERIAL FLAGGED'),
   spacingVerdict: !CONFIG.RUN_BASE ? 'ℹ️ base pass skipped'
