@@ -1,12 +1,27 @@
 // ============================================================================
-// Component lint v2.7 — base property lint + FOREIGN-BINDING ADOPTION LINT
+// Component lint v2.8 — base property lint + FOREIGN-BINDING ADOPTION LINT
 // Run via the MCP Bridge plugin — ask Claude to fetch this raw file and run it.
 // Report mode is read-only; fix mode rebinds only value-identical foreign
 // bindings.
 //
-// File: NEW [Client Name] / [Platform] UI + DS (2026)   key Vk0disHgUAm5Z7iNQiA4V6
+// File: [Client Name] / [Platform] UI + DS (2026)   key Vk0disHgUAm5Z7iNQiA4V6
 //   ⚠️ v2.2 and earlier named key Pb8ZHU7RUJcLmobwZ6wfKm in this header. That
 //   key is DEAD, as is TcBQLQQCBO3RzDduDnYfUN. Verify figma.fileKey before use.
+//
+// ---------------------------------------------------------------------------
+// v2.8 changes vs v2.7 (2026-11-04) — one resolver fix, fix mode was UNSAFE
+//   COMPOSED COLORS. Figma stores an alias-plus-opacity color variable as
+//   { color: VARIABLE_ALIAS, opacity: 0–100 }, not as a VARIABLE_ALIAS.
+//   resolveVal() returned that wrapper as-is and valKey() turned it into
+//   "NaN,NaN,NaN,1000", so EVERY composed color landed in one value-index
+//   bucket. On the boilerplate that bucket held 6 tokens (color/overlay/
+//   N1000-0/-10/-50/-80, color/overlay/S300-0, scrim), and scrim was its only
+//   semantic member — so fix mode would have rebound ANY foreign composed
+//   color, at any opacity, to scrim. Report mode was unaffected.
+//   Now: the wrapper is unwrapped, opacity multiplies the resolved alpha, and
+//   a COLOR value that still isn't r/g/b returns no key (never indexed, never
+//   matched). Verified on the live file: those 6 tokens now key to their real
+//   values; no other variable's key changed.
 //
 // ---------------------------------------------------------------------------
 // v2.7 changes vs v2.6 (2026-10-30) — allowlist drift, no new checks
@@ -274,19 +289,25 @@ function aliasEntries(bv) {
 // Object.keys(valuesByMode)[0] instead — as an earlier ad-hoc check did —
 // silently reports EVERY mode-flipping token as mode-invariant.
 async function resolveVal(v, modeName) {
-  let cur = v;
+  let cur = v, alpha = 1;                                              // v2.8
   for (let g = 0; g < 10; g++) {
     const c = await figma.variables.getVariableCollectionByIdAsync(cur.variableCollectionId);
     const m = (c && (c.modes.find(x => x.name === modeName) || c.modes[0]));
-    const val = cur.valuesByMode[m ? m.modeId : Object.keys(cur.valuesByMode)[0]];
+    let val = cur.valuesByMode[m ? m.modeId : Object.keys(cur.valuesByMode)[0]];
+    // v2.8 — composed color: { color: alias-or-rgba, opacity: 0–100 }
+    if (val && typeof val === 'object' && val.color !== undefined && typeof val.opacity === 'number') { alpha *= val.opacity / 100; val = val.color; }
     if (val && val.type === 'VARIABLE_ALIAS') { const t = await getVarCached(val.id); if (!t) return null; cur = t; continue; }
+    if (val && typeof val === 'object' && typeof val.r === 'number') return { r: val.r, g: val.g, b: val.b, a: (val.a === undefined ? 1 : val.a) * alpha };
     return val;
   }
   return null;
 }
 function valKey(val, type) {
   if (val === null || val === undefined) return null;
-  if (type === 'COLOR') return [val.r, val.g, val.b, val.a === undefined ? 1 : val.a].map(x => Math.round(x * 1000)).join(',');
+  if (type === 'COLOR') {
+    if (typeof val.r !== 'number') return null;                       // v2.8 — never key an unresolved shape
+    return [val.r, val.g, val.b, val.a === undefined ? 1 : val.a].map(x => Math.round(x * 1000)).join(',');
+  }
   return String(val);
 }
 
@@ -297,7 +318,9 @@ for (const v of allVars) {
   const isPrim = v.variableCollectionId === primColl.id;
   if (!isSem && !isPrim) continue;
   const val = await resolveVal(v, 'Light');
-  const k = v.resolvedType + '|' + valKey(val, v.resolvedType);
+  const vk = valKey(val, v.resolvedType);
+  if (vk === null) continue;                                           // v2.8
+  const k = v.resolvedType + '|' + vk;
   (localIndex[k] = localIndex[k] || []).push({ v, tier: isSem ? 'semantic' : 'primitive' });
 }
 
@@ -502,7 +525,8 @@ for (const page of pages) {
       adoption.flaggedVars[key] = (adoption.flaggedVars[key] || 0) + 1;
       if (CONFIG.MODE === 'fix' && !inInst) {
         const val = await resolveVal(v, 'Light');
-        const matches = localIndex[v.resolvedType + '|' + valKey(val, v.resolvedType)] || [];
+        const fvk = valKey(val, v.resolvedType);                           // v2.8
+        const matches = fvk === null ? [] : (localIndex[v.resolvedType + '|' + fvk] || []);
         const sem = matches.filter(x => x.tier === 'semantic');
         const prim = matches.filter(x => x.tier === 'primitive');
         let target = null;
@@ -563,7 +587,7 @@ const clean = Object.keys(adoption.flaggedVars).length === 0 &&
               Object.keys(adoption.flaggedRemoteInstances).length === 0;
 const spacingClean = Object.keys(base.hardSpacing).length === 0;
 return {
-  version: 'v2.7',
+  version: 'v2.8',
   verdict: !CONFIG.RUN_ADOPTION ? 'ℹ️ adoption pass skipped'
          : (clean ? '✅ ADOPTION CLEAN — no unsanctioned foreign material' : '⚠️ FOREIGN MATERIAL FLAGGED'),
   spacingVerdict: !CONFIG.RUN_BASE ? 'ℹ️ base pass skipped'
